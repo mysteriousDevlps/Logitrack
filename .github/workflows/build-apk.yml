@@ -1,1 +1,30 @@
-
+name: Build Android APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Put your server address into the app (optional repo variable SERVER_URL)
+        run: |
+          cp public/index.html android-app/www/index.html
+          if [ -n "${{ vars.SERVER_URL }}" ]; then sed -i 's|const DEFAULT_BASE="";|const DEFAULT_BASE="${{ vars.SERVER_URL }}";|' android-app/www/index.html; fi
+      - name: Install and sync Capacitor
+        working-directory: android-app
+        run: |
+          npm install
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LogiTrack-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
